@@ -1,0 +1,18 @@
+# Phase 1 (digital twin + validation) Python dependencies.
+# Tested on Python 3.10+ inside the `labenv1` virtual environment.
+#
+# pandapower is pinned because the state-estimation measurement API and the
+# bus-power sign convention are version-sensitive (this project verified the
+# convention empirically on 3.4.0 - see validation/diagnose_se_convention.py).
+#
+# To reproduce the EXACT environment, after installing run:
+#     pip freeze > requirements.lock.txt
+# and commit that file alongside this one.
+
+pandapower==3.4.0
+numba>=0.59          # required by pandapower's state estimation solver
+numpy>=1.24
+pandas>=2.0
+scipy>=1.10
+matplotlib>=3.7
+tqdm>=4.65

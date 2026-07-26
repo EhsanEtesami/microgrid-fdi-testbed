@@ -1,0 +1,25 @@
+cff-version: 1.2.0
+message: "If you use this testbed or dataset, please cite it as below."
+title: "A Cyber-Physical Testbed for FDI Attack Detection in Smart Microgrids"
+authors:
+  - family-names: "Etesami"
+    given-names: "Ehsan"
+    affiliation: "University of Genoa"
+  - family-names: "Mirzaei"
+    given-names: "Mahsa"
+    affiliation: "University of Genoa"
+date-released: 2026-07-01
+license: MIT
+repository-code: "https://github.com/<ORG-OR-USER>/microgrid-fdi-testbed"
+keywords:
+  - "cyber-physical systems"
+  - "false data injection"
+  - "state estimation"
+  - "smart microgrid"
+  - "IEC 61850"
+  - "bad data detection"
+# When the dataset gets a Zenodo DOI, add it here and uncomment:
+# identifiers:
+#   - type: doi
+#     value: 10.5281/zenodo.XXXXXXX
+#     description: "Generated 14-day microgrid dataset"
