@@ -6,10 +6,14 @@ RTOS guarantees (`mlockall`, `sched_setaffinity`, `clock_nanosleep` with
 `TIMER_ABSTIME`).
 
 ## Status
-`sv_publisher_advanced.c` here is the **current baseline**. It is being
-finalized as part of the Phase-2 work (formula-notation fix and validation
-cleanup) before the joint Phase-1+2 paper. Treat this folder as under active
-revision.
+Validated. The publisher synthesises the waveform from directly interpolated
+bus voltage angles (drift-free), applies additive white Gaussian measurement
+noise, and encodes samples per 9-2LE. It carries an optional, off-by-default
+validation tap (a 3rd command-line argument) that records the exact published
+samples for `../validation/phase2_publisher_validation.py`. Content fidelity,
+spectral purity and three-phase balance are essentially exact; timing is
+best-effort on a non-real-time kernel and is reported honestly (see the main
+README).
 
 ## Build & run
 The publisher is built against the `libiec61850` library and lives, on the

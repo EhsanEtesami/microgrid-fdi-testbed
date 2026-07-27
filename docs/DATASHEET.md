@@ -8,7 +8,8 @@ Following the "Datasheets for Datasets" convention (Gebru et al., 2021).
   detecting stealthy False Data Injection (FDI) attacks against Weighted Least
   Squares (WLS) state estimation and chi-squared Bad Data Detection (BDD).
 - **Created by.** Ehsan Etesami and Mahsa Mirzaei, University of Genoa, as part
-  of a curricular internship supervised by Prof. Mansueto Rossi.
+  of a curricular internship supervised by Prof. Mansueto Rossi and
+  Prof. Giovanni Gaggero.
 
 ## Composition
 - **Instances.** One row per 1-second time step over 14 days = 1,209,600 rows,

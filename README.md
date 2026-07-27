@@ -47,11 +47,12 @@ measurement Jacobian **H** that later phases use to engineer stealthy attacks.
 │   ├── digital_twin_generator.py   # generates the dataset + H  (main artifact)
 │   └── jacobian_matrix.npy         # baseline measurement Jacobian (regenerated)
 ├── phase2_publisher/
-│   ├── sv_publisher_advanced.c     # real-time SV publisher (under revision)
+│   ├── sv_publisher_advanced.c     # real-time SV publisher (+ optional validation tap)
 │   └── README.md
 ├── validation/
 │   ├── phase1_paper_validation.py  # 4 evidence families + paper figures/tables
 │   ├── validate_phase1_dataset.py  # 25-check PASS/FAIL acceptance test
+│   ├── phase2_publisher_validation.py # publisher timing/spectral/fidelity
 │   └── diagnose_se_convention.py   # empirical SE sign-convention diagnostic
 ├── figures/                        # generated EPS/PDF/PNG figures
 ├── docs/
@@ -90,7 +91,7 @@ the published dataset from Zenodo (see `data/README.md`).
 
 ## Validation at a glance
 
-Computed on all 1,209,600 rows (`validation/phase1_paper_validation.py`):
+**Phase 1 — dataset** (all 1,209,600 rows, `validation/phase1_paper_validation.py`):
 
 | Family | Metric | Result |
 |---|---|---|
@@ -100,6 +101,22 @@ Computed on all 1,209,600 rows (`validation/phase1_paper_validation.py`):
 | Estimator statistics | false-alarm rate | 4.98 % (design 5 %) |
 | Domain plausibility | corr(temperature, PV efficiency) | −0.591 |
 | Observability | rank(*H*) / condition number | 7/7 / κ = 5.72 |
+
+**Phase 2 — publisher** (in-publisher tap + Wireshark capture, `validation/phase2_publisher_validation.py`):
+
+| Family | Metric | Result |
+|---|---|---|
+| Amplitude fidelity | max RMS error (V / I) | 0.00 % / 0.28 % |
+| Spectral fidelity | fundamental / THD | 50.00 Hz / 0.004 % |
+| Three-phase balance | max residual | 0.002 % |
+| On-wire (Wireshark) | packets / rate | 376,092 all-SV / 15,993 pkt·s⁻¹ |
+| Timing (honest) | mean / long-run mean | 250.10 µs / 250.099 µs (drift-free) |
+| Timing (honest) | p99.9 / max / deadline-met | 369 µs / 968 µs / 51.6 % |
+
+> The timing tail is reported without filtering: the mean cadence is exact and
+> drift-free, but the publisher runs on a general-purpose kernel (Ubuntu WSL2),
+> not a hard real-time OS, so worst-case jitter is significant. This is a
+> property of the environment, stated honestly rather than hidden.
 
 ## Key design decisions (documented in the generator header)
 
@@ -128,4 +145,4 @@ Code: **MIT** (`LICENSE`). Dataset: **CC-BY-4.0** (`data/README.md`).
 ## Authors
 
 Ehsan Etesami and Mahsa Mirzaei — University of Genoa. Supervised by
-Prof. Mansueto Rossi.
+Prof. Mansueto Rossi and Prof. Giovanni Gaggero.

@@ -1,3 +1,66 @@
+/*
+ * =============================================================================
+ * sv_publisher_advanced.c
+ * Real-time IEC 61850-9-2LE Sampled Values (SV) publisher for the microgrid
+ * cyber-physical testbed (Phase 2).
+ * =============================================================================
+ *
+ * Purpose
+ * -------
+ * Replays the Phase-1 ground-truth dataset as four synchronised streams of
+ * IEC 61850-9-2LE Sampled Values, one per bus measuring unit (MU), emulating
+ * the operational-technology (OT) traffic a real substation process bus would
+ * carry. Each MU publishes three-phase voltage and current samples at 4 kHz
+ * (80 samples/cycle at 50 Hz).
+ *
+ * Waveform synthesis
+ * ------------------
+ * For each MU the per-second dataset values are linearly interpolated to the
+ * 4 kHz sample instants and used to build an instantaneous three-phase signal
+ *
+ *     x_p(t) = sqrt(2) * X(t) * sin( omega0*t + theta_bus(t) - p*2*pi/3 )
+ *
+ * for phases p = 0,1,2, where X(t) is the interpolated RMS magnitude and
+ * theta_bus(t) the interpolated bus voltage phase angle. Additive white
+ * Gaussian measurement noise is applied to the magnitudes.
+ *
+ * Current model (feeder-CT convention)
+ * ------------------------------------
+ * The dataset provides feeder-segment (line) currents, not per-element
+ * injection currents. Each MU therefore reports the current of the current
+ * transformer on the feeder segment at its location:
+ *     MU0 (Grid) -> Line0,  MU1 (PV) -> Line1,
+ *     MU2 (BESS) -> Line2,  MU3 (Load) -> Line2.
+ * On this 4-bus / 3-line radial feeder the BESS and Load MUs share the
+ * terminal segment and therefore observe the same current. This is a
+ * deliberate modelling choice consistent with the available data; recovering
+ * true per-element injection currents would require phasor line currents in
+ * Phase 1.
+ *
+ * Sample encoding
+ * ---------------
+ * Voltage samples are encoded as INT32 in units of 10 mV (x100) and current
+ * samples in units of mA (x1000), consistent with common 9-2LE deployments.
+ *
+ * Real-time behaviour
+ * -------------------
+ * The loop pins itself to a CPU core, locks memory (mlockall), and paces
+ * itself with clock_nanosleep(TIMER_ABSTIME). NOTE: it is intended to run on a
+ * general-purpose Linux kernel (developed on Ubuntu under WSL2), which is NOT
+ * a hard real-time OS; timing is best-effort and any missed deadline is
+ * flagged by clearing the SV smpSynch bit rather than by dropping samples.
+ *
+ * Build & run
+ * -----------
+ *     make                                  # from examples/sv_publisher
+ *     sudo chrt 98 ./sv_publisher_advanced lo <dataset.csv>
+ *
+ * Authors
+ * -------
+ * Ehsan Etesami and Mahsa Mirzaei, University of Genoa. Licensed under MIT.
+ * =============================================================================
+ */
+
 #define _GNU_SOURCE
 #define _POSIX_C_SOURCE 200809L
 
@@ -45,6 +108,33 @@ GridSnapshot* dataset;
 int total_seconds = 0;
 volatile bool running = true;
 
+/* -------------------------------------------------------------------------
+ * Optional validation "tap".
+ * When a tap file is given on the command line, the exact samples that are
+ * published are also recorded to an in-RAM buffer and written to CSV on exit.
+ * This provides a reproducible, capture-independent record of the published
+ * stream for the Phase-2 validation scripts. It is DISABLED by default, so the
+ * real-time path is byte-for-byte unchanged when no tap file is requested. To
+ * keep the real-time loop free of disk I/O, samples are stored in a
+ * pre-allocated (and mlock'd) buffer during streaming and flushed afterwards.
+ * ------------------------------------------------------------------------- */
+typedef struct {
+    uint64_t t_mono_ns;   /* publish-cycle timestamp (CLOCK_MONOTONIC)        */
+    uint16_t smp_cnt;     /* sample counter within the second (0..3999)       */
+    int32_t  sec;         /* dataset second index                             */
+    uint8_t  mu;          /* measuring unit 0..3                              */
+    uint8_t  dl_missed;   /* 1 if this cycle missed its deadline              */
+    int32_t  va, vb, vc;  /* published voltage samples (INT32, 10 mV units)   */
+    int32_t  ia, ib, ic;  /* published current samples (INT32, mA units)      */
+    float    v_peak_ref;  /* pre-noise reference peak L-N voltage [V]         */
+    float    i_peak_ref;  /* pre-noise reference peak current [A]             */
+    float    theta_deg;   /* interpolated bus voltage angle [deg]             */
+} TapRow;
+
+TapRow*  tap_buf = NULL;   /* NULL => tapping disabled */
+uint64_t tap_cap = 0;      /* capacity in rows */
+uint64_t tap_len = 0;      /* rows currently used */
+
 /* Fast, Lock-Free PRNG for RTOS to prevent glibc Mutex bottlenecks */
 static uint32_t prng_seed = 123456789;
 static inline float fast_rand_float() {
@@ -57,11 +147,17 @@ void sigint_handler(int signal) {
     running = false;
 }
 
-/* Corrected: Additive White Gaussian Noise (AWGN) based on thermodynamic principles */
-static inline float inject_thermal_noise(float signal_value, float base_amplitude, float std_dev) {
+/* Additive white Gaussian measurement noise.
+ *
+ * A zero-mean normal sample is drawn with the Box-Muller transform and added
+ * to the signal. Its standard deviation is 'std_dev' expressed as a fraction
+ * of the nominal peak 'base_amplitude', so the noise floor is a fixed fraction
+ * of full scale (a standard model of instrument/quantisation uncertainty).
+ * This is generic sensor noise; it is NOT a physical thermal-noise model. */
+static inline float inject_measurement_noise(float signal_value, float base_amplitude, float std_dev) {
     float u1 = fast_rand_float();
     float u2 = fast_rand_float();
-    if (u1 <= 1e-7f) u1 = 1e-7f; 
+    if (u1 <= 1e-7f) u1 = 1e-7f;
     float z0 = sqrtf(-2.0f * logf(u1)) * cosf(2.0f * (float)M_PI * u2);
     return signal_value + (z0 * std_dev * base_amplitude);
 }
@@ -141,10 +237,17 @@ void preload_massive_dataset(const char* filepath) {
 }
 
 int main(int argc, char** argv) {
-    if (argc != 3) {
-        printf("Usage: sudo chrt 98 %s <interface> <dataset.csv>\n", argv[0]);
+    if (argc < 3 || argc > 5) {
+        printf("Usage: sudo chrt 98 %s <interface> <dataset.csv> [tap.csv] [tap_seconds]\n", argv[0]);
+        printf("       [tap.csv]      optional: record published samples for validation\n");
+        printf("       [tap_seconds]  optional: seconds to record (default 20)\n");
         return EXIT_FAILURE;
     }
+
+    /* Optional validation tap (see TapRow above). Disabled unless a path is given. */
+    const char* tap_path = (argc >= 4) ? argv[3] : NULL;
+    int tap_seconds = (argc == 5) ? atoi(argv[4]) : 20;
+    if (tap_seconds < 1) tap_seconds = 1;
 
     /* mlockall MUST be called before calloc/malloc to prevent lazy page-faults */
     if (mlockall(MCL_CURRENT | MCL_FUTURE) != 0) {
@@ -154,6 +257,21 @@ int main(int argc, char** argv) {
     const char* interface = argv[1];
     preload_massive_dataset(argv[2]);
     signal(SIGINT, sigint_handler);
+
+    /* Allocate the tap buffer (if requested) before the real-time loop so that
+     * no allocation happens on the hot path. mlockall(MCL_FUTURE) keeps it
+     * resident. Size = tap_seconds * 4000 cycles/s * 4 MUs. */
+    if (tap_path) {
+        tap_cap = (uint64_t)tap_seconds * SAMPLES_PER_SEC * 4;
+        tap_buf = (TapRow*)calloc(tap_cap, sizeof(TapRow));
+        if (!tap_buf) {
+            fprintf(stderr, "[!] WARNING: tap buffer allocation failed; continuing without tap.\n");
+            tap_cap = 0;
+        } else {
+            printf("[i] Validation tap enabled: up to %d s -> '%s' (%.1f MB buffer).\n",
+                   tap_seconds, tap_path, (double)(tap_cap * sizeof(TapRow)) / 1e6);
+        }
+    }
 
     cpu_set_t cpuset;
     CPU_ZERO(&cpuset);
@@ -193,7 +311,6 @@ int main(int argc, char** argv) {
     
     uint16_t smpCnt = 0;
     int current_second = 0;
-    float integrated_phase[4] = {0.0f, 0.0f, 0.0f, 0.0f};
 
     printf("[!] Starting 4kHz Multi-MU Real-Time Streaming on %s...\n", interface);
 
@@ -207,33 +324,46 @@ int main(int argc, char** argv) {
         for (int b = 0; b < 4; b++) {
             SVPublisher_ASDU_setSmpSynch(asdus[b], deadline_missed ? 0 : 1);
 
-            float v_pu_interp = dataset[current_second].v_pu[b] + 
+            /* Linear interpolation of the bus voltage magnitude between the two
+             * bracketing 1-second samples (fraction in [0,1) resets each second). */
+            float v_pu_interp = dataset[current_second].v_pu[b] +
                                (dataset[current_second+1].v_pu[b] - dataset[current_second].v_pu[b]) * fraction;
-            
-            float prev_rad = dataset[current_second].theta_deg[b] * (float)(M_PI / 180.0);
-            float next_rad = dataset[current_second+1].theta_deg[b] * (float)(M_PI / 180.0);
-            float delta_theta = next_rad - prev_rad;
-            
-            if (delta_theta > (float)M_PI)  delta_theta -= 2.0f * (float)M_PI;
-            if (delta_theta < (float)-M_PI) delta_theta += 2.0f * (float)M_PI;
-            
-            integrated_phase[b] += delta_theta * (1.0f / (float)SAMPLES_PER_SEC);
 
-            /* Corrected: Mapping network branches to corresponding nodes */
+            /* Bus voltage phase angle theta_bus(t), obtained by the SAME linear
+             * interpolation as the magnitude. This replaces an earlier running
+             * phase accumulator: the two are mathematically equivalent, but the
+             * direct interpolation (i) matches the reported waveform model
+             * v(t) = sqrt(2) * V(t) * sin(omega0*t + theta_bus(t)) exactly, and
+             * (ii) avoids the round-off drift a float accumulator would incur
+             * over the ~4.8e9 additions of a 14-day, 4 kHz stream. The bus
+             * angles here are small (< 1 deg), so no phase wrapping arises. */
+            float prev_deg = dataset[current_second].theta_deg[b];
+            float next_deg = dataset[current_second+1].theta_deg[b];
+            float theta_interp_rad = (prev_deg + (next_deg - prev_deg) * fraction) * (float)(M_PI / 180.0);
+
+            /* Current source for this measuring unit. The dataset provides line
+             * (feeder-segment) currents, so each MU reports the current of the
+             * feeder CT at its location (see file header, "Current model"):
+             *   MU0 (Grid) -> Line0,  MU1 (PV) -> Line1,
+             *   MU2 (BESS) -> Line2,  MU3 (Load) -> Line2 (shared terminal segment). */
             int line_idx;
-            if (b == 0) line_idx = 0;      
-            else if (b == 1) line_idx = 1; 
+            if (b == 0) line_idx = 0;
+            else if (b == 1) line_idx = 1;
             else line_idx = 2;             
 
             float i_ka_interp = dataset[current_second].i_ka[line_idx] + 
                                (dataset[current_second+1].i_ka[line_idx] - dataset[current_second].i_ka[line_idx]) * fraction;
 
-            /* Additive White Gaussian Noise injected properly */
-            float v_mag = inject_thermal_noise(v_pu_interp * V_BASE_LN_PEAK, V_BASE_LN_PEAK, VOLTAGE_NOISE_STD);
-            float i_mag = inject_thermal_noise(i_ka_interp * I_BASE_PEAK, I_BASE_PEAK, CURRENT_NOISE_STD);
+            /* Add Gaussian measurement noise to the interpolated magnitudes. */
+            float v_mag = inject_measurement_noise(v_pu_interp * V_BASE_LN_PEAK, V_BASE_LN_PEAK, VOLTAGE_NOISE_STD);
+            float i_mag = inject_measurement_noise(i_ka_interp * I_BASE_PEAK, I_BASE_PEAK, CURRENT_NOISE_STD);
 
+            /* Instantaneous phase = nominal 50 Hz carrier + interpolated bus
+             * angle. Over one second the carrier advances 2*pi*50 = 100*pi rad
+             * (exactly 50 cycles), so it is continuous across the 1-second
+             * boundary where 'fraction' resets to 0. */
             float omega_t_nominal = 2.0f * (float)M_PI * FREQUENCY * fraction;
-            float total_phase = omega_t_nominal + integrated_phase[b];
+            float total_phase = omega_t_nominal + theta_interp_rad;
 
             int32_t v_a = (int32_t)(v_mag * sinf(total_phase) * 100.0f);
             int32_t v_b = (int32_t)(v_mag * sinf(total_phase - (2.0f*(float)M_PI/3.0f)) * 100.0f);
@@ -257,6 +387,22 @@ int main(int argc, char** argv) {
 
             SVPublisher_ASDU_setSmpCnt(asdus[b], smpCnt);
             SVPublisher_publish(pubs[b]);
+
+            /* Validation tap: store the exact samples just published, plus the
+             * pre-noise reference magnitudes, without any disk I/O on this path. */
+            if (tap_buf && tap_len < tap_cap) {
+                TapRow* r = &tap_buf[tap_len++];
+                r->t_mono_ns = (uint64_t)now.tv_sec * 1000000000ULL + (uint64_t)now.tv_nsec;
+                r->smp_cnt   = smpCnt;
+                r->sec       = current_second;
+                r->mu        = (uint8_t)b;
+                r->dl_missed = deadline_missed ? 1u : 0u;
+                r->va = v_a; r->vb = v_b; r->vc = v_c;
+                r->ia = i_a; r->ib = i_b; r->ic = i_c;
+                r->v_peak_ref = v_pu_interp * V_BASE_LN_PEAK;
+                r->i_peak_ref = i_ka_interp * I_BASE_PEAK;
+                r->theta_deg  = theta_interp_rad * (float)(180.0 / M_PI);
+            }
         }
 
         smpCnt++;
@@ -283,6 +429,31 @@ int main(int argc, char** argv) {
     }
 
     printf("\n[i] Cleaning up OT infrastructure...\n");
+
+    /* Flush the validation tap (if enabled) after the real-time loop has ended,
+     * so that disk I/O never perturbs the streaming timing. */
+    if (tap_buf) {
+        printf("[i] Writing %llu tapped samples to '%s'...\n",
+               (unsigned long long)tap_len, tap_path);
+        FILE* tf = fopen(tap_path, "w");
+        if (tf) {
+            fprintf(tf, "t_mono_ns,smp_cnt,sec,mu,dl_missed,"
+                        "va,vb,vc,ia,ib,ic,v_peak_ref,i_peak_ref,theta_deg\n");
+            for (uint64_t k = 0; k < tap_len; k++) {
+                TapRow* r = &tap_buf[k];
+                fprintf(tf, "%llu,%u,%d,%u,%u,%d,%d,%d,%d,%d,%d,%.6f,%.6f,%.6f\n",
+                        (unsigned long long)r->t_mono_ns, r->smp_cnt, r->sec, r->mu, r->dl_missed,
+                        r->va, r->vb, r->vc, r->ia, r->ib, r->ic,
+                        r->v_peak_ref, r->i_peak_ref, r->theta_deg);
+            }
+            fclose(tf);
+            printf("[+] Tap written.\n");
+        } else {
+            fprintf(stderr, "[!] WARNING: could not open tap file for writing.\n");
+        }
+        free(tap_buf);
+    }
+
     for (int b = 0; b < 4; b++) {
         SVPublisher_destroy(pubs[b]);
     }
