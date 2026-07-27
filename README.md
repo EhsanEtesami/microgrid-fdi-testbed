@@ -3,6 +3,7 @@
 [![License: MIT](https://img.shields.io/badge/Code%20License-MIT-blue.svg)](LICENSE)
 [![Data: CC BY 4.0](https://img.shields.io/badge/Data%20License-CC--BY--4.0-lightgrey.svg)](data/README.md)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](requirements.txt)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.21611373.svg)](https://doi.org/10.5281/zenodo.21611373)
 
 A reproducible, physically consistent testbed for studying **stealthy False
 Data Injection (FDI) attacks** against smart-microgrid state estimation. This

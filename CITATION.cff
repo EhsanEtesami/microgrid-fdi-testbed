@@ -18,8 +18,7 @@ keywords:
   - "smart microgrid"
   - "IEC 61850"
   - "bad data detection"
-# When the dataset gets a Zenodo DOI, add it here and uncomment:
-# identifiers:
-#   - type: doi
-#     value: 10.5281/zenodo.XXXXXXX
-#     description: "Generated 14-day microgrid dataset"
+identifiers:
+  - type: doi
+    value: 10.5281/zenodo.21611373
+    description: "Generated 14-day microgrid dataset (Zenodo)"

@@ -5,7 +5,7 @@ The full 14-day dataset (`Master_Microgrid_Spatial_Graph.csv`, ~1.8 GB,
 file-size limits and belongs in a citable data archive.
 
 ## Where to get it
-- **Zenodo:** _DOI to be added after upload_ — this is the citable copy.
+- **Zenodo:** https://doi.org/10.5281/zenodo.21611373 (DOI `10.5281/zenodo.21611373`) — this is the citable copy.
 
 ## How to regenerate it locally (deterministic)
 ```bash
