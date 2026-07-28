@@ -35,8 +35,10 @@ measurement Jacobian **H** that later phases use to engineer stealthy attacks.
   Master_Microgrid_Spatial_Graph.csv  +  jacobian_matrix.npy (H)
        │
        ▼
-                Phase 2: OT Publisher (C / libiec61850)
+                Phase 2: OT Link (C / libiec61850)
   CSV ─► IEC 61850-9-2LE Sampled Values @ 4 kHz, RTOS-timed ─► network (lo)
+       publisher ─────────────────────────────────────────► subscriber
+                                                    (decode + shared-memory bridge)
 ```
 
 ## Repository layout
@@ -48,6 +50,7 @@ measurement Jacobian **H** that later phases use to engineer stealthy attacks.
 │   └── jacobian_matrix.npy         # baseline measurement Jacobian (regenerated)
 ├── phase2_publisher/
 │   ├── sv_publisher_advanced.c     # real-time SV publisher (+ optional validation tap)
+│   ├── sv_subscriber_advanced.c    # SV subscriber: 4-MU decode + shared-memory bridge
 │   └── README.md
 ├── validation/
 │   ├── phase1_paper_validation.py  # 4 evidence families + paper figures/tables
