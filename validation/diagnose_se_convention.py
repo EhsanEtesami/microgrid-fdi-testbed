@@ -36,7 +36,7 @@ from pandapower.estimation import estimate, chi2_analysis
 import warnings
 warnings.simplefilter(action='ignore')
 
-# --- must mirror v17.1 config ------------------------------------------------
+# --- must mirror the generator's network configuration ----------------------
 CABLE = "NAYY 4x50 SE"
 LEN = {"L0-1": 0.12, "L1-2": 0.08, "L2-3": 0.10}
 PF = 0.90
@@ -181,11 +181,11 @@ if __name__ == "__main__":
     print("         monotonic = True, chi2_bad = False\n")
 
     print(" A/B TEST - bus P/Q sign convention and va units:")
-    trial("A) bus P/Q = -res_bus.p_mw (v17.1)  | va in DEG", -1, False)
+    trial("A) bus P/Q = -res_bus.p_mw          | va in DEG", -1, False)
     trial("B) bus P/Q = +res_bus.p_mw          | va in DEG", +1, False)
-    trial("C) bus P/Q = -res_bus.p_mw (v17.1)  | va in RAD", -1, True)
+    trial("C) bus P/Q = -res_bus.p_mw          | va in RAD", -1, True)
     trial("D) bus P/Q = +res_bus.p_mw          | va in RAD", +1, True)
-    trial("E) bus P/Q = -res_bus.p_mw (v17.1)  | NO va meas", -1, False, use_va=False)
+    trial("E) bus P/Q = -res_bus.p_mw          | NO va meas", -1, False, use_va=False)
     trial("F) bus P/Q = +res_bus.p_mw          | NO va meas", +1, False, use_va=False)
 
     print("\n" + "=" * 100)

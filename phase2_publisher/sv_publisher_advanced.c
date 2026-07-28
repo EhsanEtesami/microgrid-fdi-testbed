@@ -330,13 +330,13 @@ int main(int argc, char** argv) {
                                (dataset[current_second+1].v_pu[b] - dataset[current_second].v_pu[b]) * fraction;
 
             /* Bus voltage phase angle theta_bus(t), obtained by the SAME linear
-             * interpolation as the magnitude. This replaces an earlier running
-             * phase accumulator: the two are mathematically equivalent, but the
-             * direct interpolation (i) matches the reported waveform model
+             * interpolation as the magnitude. Interpolating the angle directly
+             * (i) matches the waveform model
              * v(t) = sqrt(2) * V(t) * sin(omega0*t + theta_bus(t)) exactly, and
-             * (ii) avoids the round-off drift a float accumulator would incur
-             * over the ~4.8e9 additions of a 14-day, 4 kHz stream. The bus
-             * angles here are small (< 1 deg), so no phase wrapping arises. */
+             * (ii) avoids the round-off drift a running float phase accumulator
+             * would incur over the ~4.8e9 additions of a 14-day, 4 kHz stream.
+             * The bus angles here are small (< 1 deg), so no phase wrapping
+             * arises. */
             float prev_deg = dataset[current_second].theta_deg[b];
             float next_deg = dataset[current_second+1].theta_deg[b];
             float theta_interp_rad = (prev_deg + (next_deg - prev_deg) * fraction) * (float)(M_PI / 180.0);

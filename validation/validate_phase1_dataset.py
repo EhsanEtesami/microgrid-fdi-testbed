@@ -191,7 +191,7 @@ def main(path):
               "flag == (J > threshold) on all valid rows")
     else:
         check("chi2 statistic column present", False,
-              "Chi2_Statistic_J / Chi2_Threshold missing (expected in v17.3+)")
+              "Chi2_Statistic_J / Chi2_Threshold columns are missing")
 
     # ------------------------------------------------------------ report ---
     print("=" * 92)

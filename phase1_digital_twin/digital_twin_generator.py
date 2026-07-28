@@ -536,11 +536,11 @@ class CyberPhysicalTestbed:
                                     "drop does not kill it.")
                 _eta_reported = True
 
-            # Independent high-frequency stochastic variation. v17.2 applied
-            # ONE shared factor to PV and to every load, making irradiance
-            # fluctuation and load switching perfectly correlated - physically
-            # implausible (a passing cloud does not switch appliances). Each
-            # quantity now carries its own draw.
+            # Independent high-frequency stochastic variation. Each quantity
+            # carries its own random draw, so that irradiance fluctuation and
+            # load switching are uncorrelated (a passing cloud does not switch
+            # appliances); a single shared factor would make them physically
+            # implausibly correlated.
             p_solar = self.df['Solar_Available_kW'].iloc[i] * (1.0 + np.random.normal(0, 0.05))
             p_critical = self.df['Critical_Load_kW'].iloc[i] * (1.0 + np.random.normal(0, 0.05))
             p_non_critical = self.df['Non_Critical_Load_kW'].iloc[i] * (1.0 + np.random.normal(0, 0.05))
@@ -840,7 +840,7 @@ class CyberPhysicalTestbed:
 
 if __name__ == "__main__":
     print("==================================================================")
-    print(" Cyber-Physical Testbed Generator (Version 17.3 - FINAL)")
+    print(" Cyber-Physical Microgrid Testbed - Digital Twin Generator")
     print("==================================================================")
     mode = "TEST (2 days @ 5-min preview)" if TEST_MODE else "FULL (14 days @ 1-second)"
     print(f" Mode: {mode}")
