@@ -9,12 +9,12 @@ A reproducible, physically consistent testbed for studying **stealthy False
 Data Injection (FDI) attacks** against smart-microgrid state estimation. This
 repository accompanies our paper and covers the first two phases of a six-phase
 framework: the **topological digital twin** (dataset) and the **real-time OT
-publisher**.
+link** (an IEC 61850-9-2LE publisher and subscriber).
 
 > **Scope of this repository / paper:** Phase 1 (digital twin + ground-truth
-> dataset) and Phase 2 (IEC 61850-9-2LE publisher). Later phases (attack
-> synthesis, dataset poisoning, ML detection) build on these and are out of
-> scope here.
+> dataset) and Phase 2 (IEC 61850-9-2LE publisher and subscriber). Later phases
+> (attack synthesis, dataset poisoning, ML detection) build on these and are out
+> of scope here.
 
 ---
 
@@ -29,10 +29,10 @@ measurement Jacobian **H** that later phases use to engineer stealthy attacks.
 
 ```
                 Phase 1: Digital Twin (Python / pandapower)
-  weather+load ─► power flow ─► PMU WLS state estimation ─► chi^2 BDD
-       │                                                        │
-       ▼                                                        ▼
-  Master_Microgrid_Spatial_Graph.csv  +  jacobian_matrix.npy (H)
+  irradiance, temperature, load, BESS ─► power flow ─► PMU WLS state estimation ─► chi² BDD
+       │                                                                            │
+       ▼                                                                            ▼
+  Master_Microgrid_Spatial_Graph.csv      +      jacobian_matrix.npy (H)
        │
        ▼
                 Phase 2: OT Link (C / libiec61850)
@@ -139,7 +139,7 @@ See `docs/DATASHEET.md` for the full column dictionary and known limitations.
 ## How to cite
 
 See `CITATION.cff` (GitHub renders a "Cite this repository" button). Please also
-cite the dataset via its Zenodo DOI once assigned.
+cite the dataset via its Zenodo DOI ([10.5281/zenodo.21611373](https://doi.org/10.5281/zenodo.21611373)).
 
 ## License
 
