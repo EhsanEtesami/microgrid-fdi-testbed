@@ -27,8 +27,8 @@ Following the "Datasheets for Datasets" convention (Gebru et al., 2021).
   - Measurement residuals: `Residual_*` per measurement.
   - Detector: `Chi2_Statistic_J` (continuous), `Chi2_Threshold`,
     `Chi2_Bad_Data_Flag` (1 = anomaly), `State_Invalid_Flag`.
-  - Labels: `CB_Status`, `Attack_Label` (all 0 in this clean baseline; attacks
-    are added in later phases).
+  - Labels: `CB_Status`, `Attack_Label` (all 0 in this clean baseline;
+    no attacks are injected in this release).
 - **Missing values.** `Chi2_Statistic_J` is `NaN` only where the estimator did
   not converge (marked by `State_Invalid_Flag = 1`); the clean baseline has
   none.
@@ -67,4 +67,4 @@ Computed on all 1,209,600 rows:
 
 ## Distribution & License
 - **Code.** MIT (this repository).
-- **Dataset.** CC-BY-4.0, published on Zenodo (DOI: _to be added_).
+- **Dataset.** CC-BY-4.0, published on Zenodo (DOI: 10.5281/zenodo.21611373).

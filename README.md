@@ -6,15 +6,19 @@
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.21611373.svg)](https://doi.org/10.5281/zenodo.21611373)
 
 A reproducible, physically consistent testbed for studying **stealthy False
-Data Injection (FDI) attacks** against smart-microgrid state estimation. This
-repository accompanies our paper and covers the first two phases of a six-phase
-framework: the **topological digital twin** (dataset) and the **real-time OT
-link** (an IEC 61850-9-2LE publisher and subscriber).
+Data Injection (FDI) attacks** against smart-microgrid state estimation. It
+couples a statistically validated physical ground truth with real IEC 61850-9-2LE
+process-bus traffic, providing an end-to-end path from the power-system physics
+to the network packet. The repository contains two complementary components: the
+**topological digital twin** that generates the ground-truth dataset, and the
+**real-time OT link** (an IEC 61850-9-2LE publisher and subscriber) that streams
+and reconstructs it on the wire.
 
-> **Scope of this repository / paper:** Phase 1 (digital twin + ground-truth
-> dataset) and Phase 2 (IEC 61850-9-2LE publisher and subscriber). Later phases
-> (attack synthesis, dataset poisoning, ML detection) build on these and are out
-> of scope here.
+> **What this enables.** The dataset, the baseline measurement Jacobian, and the
+> live SV stream together support downstream research such as FDI-attack
+> synthesis against the bad-data detector, poisoned-traffic generation, and the
+> training and evaluation of learning-based detectors — each of which can build
+> directly on the artifacts provided here.
 
 ---
 
@@ -25,18 +29,20 @@ modelled in `pandapower`. For every 1-second step over 14 days we solve a
 Newton-Raphson power flow, run a **PMU-based Weighted Least Squares (WLS) state
 estimation**, and evaluate a **chi-squared Bad Data Detector (BDD)**. The result
 is a 1.2 M-row, physically consistent ground-truth dataset plus the baseline
-measurement Jacobian **H** that later phases use to engineer stealthy attacks.
+measurement Jacobian **H**, which enables the design of stealthy attacks that
+remain within the detector's null space.
 
 ```
                 Phase 1: Digital Twin (Python / pandapower)
-  irradiance, temperature, load, BESS ─► power flow ─► PMU WLS state estimation ─► chi² BDD
-       │                                                                            │
-       ▼                                                                            ▼
-  Master_Microgrid_Spatial_Graph.csv      +      jacobian_matrix.npy (H)
+  irradiance, temperature, load, BESS
+        └─► power flow ─► PMU WLS state estimation ─► chi^2 BDD
+       │                                                        │
+       ▼                                                        ▼
+  Master_Microgrid_Spatial_Graph.csv  +  jacobian_matrix.npy (H)
        │
        ▼
                 Phase 2: OT Link (C / libiec61850)
-  CSV ─► IEC 61850-9-2LE Sampled Values @ 4 kHz, RTOS-timed ─► network (lo)
+  CSV ─► IEC 61850-9-2LE Sampled Values @ 4 kHz ─► network (lo)
        publisher ─────────────────────────────────────────► subscriber
                                                     (decode + shared-memory bridge)
 ```
