@@ -62,10 +62,11 @@ remain within the detector's null space.
 │   ├── phase1_paper_validation.py  # 4 evidence families + paper figures/tables
 │   ├── validate_phase1_dataset.py  # 25-check PASS/FAIL acceptance test
 │   ├── phase2_publisher_validation.py # publisher timing/spectral/fidelity
+│   ├── phase2_closed_loop_validation.py # publisher vs subscriber (closed loop)
 │   └── diagnose_se_convention.py   # empirical SE sign-convention diagnostic
 ├── figures/                        # generated EPS/PDF/PNG figures
 ├── docs/
-│   ├── DATASHEET.md                # formal dataset datasheet  
+│   └── DATASHEET.md                # formal dataset datasheet
 ├── data/
 │   └── README.md                   # dataset lives on Zenodo; how to regenerate
 ├── requirements.txt
@@ -125,6 +126,8 @@ the published dataset from Zenodo (see `data/README.md`).
 > drift-free, but the publisher runs on a general-purpose kernel (Ubuntu WSL2),
 > not a hard real-time OS, so worst-case jitter is significant. This is a
 > property of the environment, stated honestly rather than hidden.
+
+**Phase 2 — closed loop** (publisher tap vs subscriber tap, `validation/phase2_closed_loop_validation.py`): the RMS voltage and current the subscriber reconstructs from the wire match the published values for every MU, giving a lossless publish → wire → receive → reconstruct chain (max |ΔV| = 0.000 %, max |ΔI| = 0.000 %).
 
 ## Key design decisions (documented in the generator header)
 

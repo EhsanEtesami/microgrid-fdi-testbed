@@ -38,11 +38,12 @@
  * Build & run
  * -----------
  *     make                          # from examples/sv_subscriber
- *     sudo ./sv_subscriber_advanced [interface] [--debug]   # default: lo
+ *     sudo ./sv_subscriber_advanced [interface] [--debug] [--tap <file> [--tap-seconds <n>]]
  *
- * With --debug the subscriber prints one health line per second (per-MU decoded
- * values and ASDU throughput) so the link can be verified by eye; without it
- * the process is silent and simply maintains the shared-memory bridge.
+ * With --debug the subscriber prints one health line per second. With
+ * --tap <file> it records the decoded samples to a CSV (default 20 s) so the
+ * closed-loop validation can compare received against published values.
+ * Without either flag the process is silent and simply maintains the bridge.
  *
  * The Python bridge attaches to the shared memory "/iec61850_grid_shm" and the
  * semaphore "/iec61850_grid_sem".
@@ -101,6 +102,27 @@ static volatile int running = 1;
 static SharedGrid* shm_ptr = NULL;
 static sem_t*      sync_sem = NULL;
 
+/* -------------------------------------------------------------------------
+ * Optional validation tap.
+ * When a tap file is given, every decoded sample is also stored in an in-RAM
+ * buffer and written to CSV on exit. This records what the subscriber
+ * reconstructs from the wire, so a closed-loop validation can compare the
+ * received samples against the published ground truth. Disabled by default;
+ * the shared-memory bridge behaviour is unchanged when no tap is requested.
+ * The buffer is filled only from the single receiver callback thread, and is
+ * flushed after the receiver has stopped, so no locking is required.
+ * ------------------------------------------------------------------------- */
+typedef struct {
+    uint16_t smp_cnt;
+    uint8_t  mu;
+    int32_t  va, vb, vc;
+    int32_t  ia, ib, ic;
+} SubTapRow;
+
+static SubTapRow* tap_buf = NULL;
+static uint64_t   tap_cap = 0;
+static uint64_t   tap_len = 0;
+
 static void sigint_handler(int signalId) { (void)signalId; running = 0; }
 
 /* Map an svID string to its MU slot index, or -1 if it is not one of ours. */
@@ -138,6 +160,20 @@ static void svUpdateListener(SVSubscriber subscriber, void* parameter, SVSubscri
 
     shm_ptr->update_count++;
 
+    /* Validation tap: store the raw decoded INT32 samples (pre-scaling) so the
+     * closed-loop check can reconstruct RMS and compare against the publisher. */
+    if (tap_buf && tap_len < tap_cap) {
+        SubTapRow* r = &tap_buf[tap_len++];
+        r->smp_cnt = s->smp_cnt;
+        r->mu = (uint8_t)idx;
+        r->va = SVSubscriber_ASDU_getINT32(asdu, OFF_VA);
+        r->vb = SVSubscriber_ASDU_getINT32(asdu, OFF_VB);
+        r->vc = SVSubscriber_ASDU_getINT32(asdu, OFF_VC);
+        r->ia = SVSubscriber_ASDU_getINT32(asdu, OFF_IA);
+        r->ib = SVSubscriber_ASDU_getINT32(asdu, OFF_IB);
+        r->ic = SVSubscriber_ASDU_getINT32(asdu, OFF_IC);
+    }
+
     /* Signal the analysis/attack layer that fresh data is available, without
      * letting the semaphore value grow unbounded if no reader is attached. */
     int sem_val = 0;
@@ -147,15 +183,31 @@ static void svUpdateListener(SVSubscriber subscriber, void* parameter, SVSubscri
 
 int main(int argc, char** argv) {
     /* Optional args (any order after the program name):
-     *   <interface>   process-bus interface (default "lo")
-     *   --debug       print one MU's reconstructed values once per second */
+     *   <interface>        process-bus interface (default "lo")
+     *   --debug            print one MU's reconstructed values once per second
+     *   --tap <file>       record decoded samples to <file> for closed-loop check
+     *   --tap-seconds <n>  seconds of samples to record (default 20) */
     const char* interface = "lo";
+    const char* tap_path = NULL;
+    int tap_seconds = 20;
     int debug = 0;
     for (int a = 1; a < argc; a++) {
         if (strcmp(argv[a], "--debug") == 0) debug = 1;
+        else if (strcmp(argv[a], "--tap") == 0 && a + 1 < argc) tap_path = argv[++a];
+        else if (strcmp(argv[a], "--tap-seconds") == 0 && a + 1 < argc) tap_seconds = atoi(argv[++a]);
         else interface = argv[a];
     }
+    if (tap_seconds < 1) tap_seconds = 1;
     printf("[i] IEC 61850-9-2LE subscriber starting on '%s' (POSIX shared-memory bridge)...\n", interface);
+
+    /* Pre-allocate the tap buffer (if requested) before receiving, so the hot
+     * callback path performs no allocation. Size = seconds * 4000 * 4 MUs. */
+    if (tap_path) {
+        tap_cap = (uint64_t)tap_seconds * 4000 * 4;
+        tap_buf = (SubTapRow*)calloc(tap_cap, sizeof(SubTapRow));
+        if (!tap_buf) { fprintf(stderr, "[!] WARNING: tap allocation failed; continuing without tap.\n"); tap_cap = 0; }
+        else printf("[i] Validation tap enabled: up to %d s -> '%s'.\n", tap_seconds, tap_path);
+    }
 
     /* POSIX shared memory for the reconstructed four-bus state. */
     int shm_fd = shm_open("/iec61850_grid_shm", O_CREAT | O_RDWR, 0666);
@@ -209,6 +261,27 @@ int main(int argc, char** argv) {
     printf("\n[i] Stopping subscriber and releasing IPC resources...\n");
     SVReceiver_stop(receiver);
     SVReceiver_destroy(receiver);
+
+    /* Flush the tap after the receiver thread has stopped (no concurrent
+     * writers), so disk I/O never touches the decode path. */
+    if (tap_buf) {
+        printf("[i] Writing %llu decoded samples to '%s'...\n",
+               (unsigned long long)tap_len, tap_path);
+        FILE* tf = fopen(tap_path, "w");
+        if (tf) {
+            fprintf(tf, "smp_cnt,mu,va,vb,vc,ia,ib,ic\n");
+            for (uint64_t k = 0; k < tap_len; k++) {
+                SubTapRow* r = &tap_buf[k];
+                fprintf(tf, "%u,%u,%d,%d,%d,%d,%d,%d\n",
+                        r->smp_cnt, r->mu, r->va, r->vb, r->vc, r->ia, r->ib, r->ic);
+            }
+            fclose(tf);
+            printf("[+] Tap written.\n");
+        } else {
+            fprintf(stderr, "[!] WARNING: could not open tap file for writing.\n");
+        }
+        free(tap_buf);
+    }
 
     munmap(shm_ptr, sizeof(SharedGrid));
     shm_unlink("/iec61850_grid_shm");
