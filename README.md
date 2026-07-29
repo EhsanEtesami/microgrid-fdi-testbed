@@ -65,8 +65,7 @@ remain within the detector's null space.
 │   └── diagnose_se_convention.py   # empirical SE sign-convention diagnostic
 ├── figures/                        # generated EPS/PDF/PNG figures
 ├── docs/
-│   ├── DATASHEET.md                # formal dataset datasheet
-│   └── Context_and_Documentation.md
+│   ├── DATASHEET.md                # formal dataset datasheet  
 ├── data/
 │   └── README.md                   # dataset lives on Zenodo; how to regenerate
 ├── requirements.txt
