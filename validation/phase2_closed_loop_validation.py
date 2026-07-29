@@ -118,25 +118,29 @@ def main():
         f.write("\\hline\n\\end{tabular}\n")
 
     # ---- figure ----
-    fig, axes = plt.subplots(1, 2, figsize=(7.2, 2.8))
+    fig, axes = plt.subplots(1, 2, figsize=(7.2, 2.9))
     x = np.arange(4)
     ax = axes[0]
+    vmax = max(max(r[1] for r in rows), max(r[2] for r in rows))
     ax.bar(x - 0.2, [r[1] for r in rows], 0.4, color=C_PUB, label="published")
     ax.bar(x + 0.2, [r[2] for r in rows], 0.4, color=C_SUB, label="received")
     ax.set_xticks(x); ax.set_xticklabels([f"MU{i}" for i in range(4)])
     ax.set_ylabel("RMS voltage (V)")
+    ax.set_ylim(0, vmax * 1.28)
     ax.set_title("(a) voltage: published vs received")
-    ax.legend(frameon=False)
+    ax.legend(frameon=False, loc="upper center", ncol=2)
     ax = axes[1]
+    imax = max(max(r[4] for r in rows), max(r[5] for r in rows))
     ax.bar(x - 0.2, [r[4] for r in rows], 0.4, color=C_PUB, label="published")
     ax.bar(x + 0.2, [r[5] for r in rows], 0.4, color=C_SUB, label="received")
     ax.set_xticks(x); ax.set_xticklabels([f"MU{i}" for i in range(4)])
     ax.set_ylabel("RMS current (A)")
+    ax.set_ylim(0, imax * 1.28)
     ax.set_title("(b) current: published vs received")
-    ax.legend(frameon=False)
-    ax.text(0.5, -0.32,
-            f"end-to-end error: max |dV| = {max_v_err:.3f}%, max |dI| = {max_i_err:.3f}%",
-            transform=ax.transAxes, ha="center", fontsize=7.5)
+    ax.legend(frameon=False, loc="upper center", ncol=2)
+    fig.text(0.5, -0.02,
+             f"end-to-end error: max |dV| = {max_v_err:.3f}%, max |dI| = {max_i_err:.3f}%",
+             ha="center", fontsize=7.5)
     _save(fig, "fig_pub_closed_loop")
     print("\n[i] figure: fig_pub_closed_loop (.eps/.pdf/.png)")
 
