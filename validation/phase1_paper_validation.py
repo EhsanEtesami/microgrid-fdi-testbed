@@ -4,8 +4,11 @@ Generates the four families of evidence expected when publishing a synthetic
 cyber-physical dataset, together with publication-ready figures (EPS, PDF and
 PNG) and a summary table (CSV and LaTeX):
 
-1. **Physical fidelity** - feeder power balance (non-negative losses), the
-   EN 50160 voltage band, and monotonic voltage decay along the radial feeder.
+1. **Physical fidelity** - feeder power balance (non-negative losses) and the
+   EN 50160 voltage band. The voltage-profile shape along the radial feeder is
+   also reported for context, but is not treated as a validity criterion: an
+   active feeder need not be monotonic, since the voltage can rise under net
+   generation.
 2. **Estimator statistics** - the chi-squared detector statistic against its
    theoretical distribution (histogram, Q-Q plot, Kolmogorov-Smirnov test),
    residual normality, and the empirical false-alarm rate.
@@ -100,8 +103,9 @@ def load(path):
 def family_physical(df, R):
     """Evaluate physical-fidelity metrics and store them in ``R``.
 
-    Checks non-negative feeder losses (power balance), the voltage band against
-    EN 50160, and voltage monotonicity along the radial feeder.
+    Checks non-negative feeder losses (power balance) and the voltage band
+    against EN 50160. The voltage-profile shape along the radial feeder is also
+    computed for context only; monotonicity is not required on an active feeder.
 
     Returns
     -------
@@ -340,7 +344,7 @@ def write_summary(R, outdir="."):
         ("Physical: losses >= 0 (%)", f"{R['P1_losses_nonneg_pct']:.2f}"),
         ("Physical: voltage band (pu)", f"[{R['P1_vmin_pu']:.4f}, {R['P1_vmax_pu']:.4f}]"),
         ("Physical: within EN50160", str(R['P1_en50160_ok'])),
-        ("Physical: V monotonic radial (%)", f"{R['P1_v_monotonic_pct']:.2f}"),
+        ("Physical: V profile decreasing radial, context (%)", f"{R['P1_v_monotonic_pct']:.2f}"),
         ("Estimator: dof (m-n)", f"{R['P2_dof']}"),
         ("Estimator: mean J (== dof ideal)", f"{R['P2_J_mean']:.3f}"),
         ("Estimator: KS stat vs chi2", f"{R['P2_ks_stat']:.4f}"),
