@@ -104,7 +104,7 @@ the published dataset from Zenodo (see `data/README.md`).
 
 | Family | Metric | Result |
 |---|---|---|
-| Physical fidelity | losses ≥ 0 / EN 50160 / radial monotonic | 100 % / pass / 100 % |
+| Physical fidelity | losses ≥ 0 / EN 50160 band | 100 % / pass |
 | Estimator statistics | mean *J* vs dof (14) | 14.003 |
 | Estimator statistics | KS test *J* ~ χ²(14) | p = 0.431 |
 | Estimator statistics | false-alarm rate | 4.98 % (design 5 %) |
@@ -119,13 +119,13 @@ the published dataset from Zenodo (see `data/README.md`).
 | Spectral fidelity | fundamental / THD | 50.00 Hz / 0.004 % |
 | Three-phase balance | max residual | 0.002 % |
 | On-wire (Wireshark) | packets / rate | 376,092 all-SV / 15,993 pkt·s⁻¹ |
-| Timing (honest) | mean / long-run mean | 250.10 µs / 250.099 µs (drift-free) |
-| Timing (honest) | p99.9 / max / deadline-met | 369 µs / 968 µs / 51.6 % |
+| Timing (full) | mean / long-run mean | 250.10 µs / 250.099 µs (drift-free) |
+| Timing (full) | p99.9 / max / deadline-met | 389 µs / 1665 µs / 51.6 % |
 
 > The timing tail is reported without filtering: the mean cadence is exact and
 > drift-free, but the publisher runs on a general-purpose kernel (Ubuntu WSL2),
 > not a hard real-time OS, so worst-case jitter is significant. This is a
-> property of the environment, stated honestly rather than hidden.
+> property of the environment, reported in full rather than hidden.
 
 **Phase 2 — closed loop** (publisher tap vs subscriber tap, `validation/phase2_closed_loop_validation.py`): the RMS voltage and current the subscriber reconstructs from the wire match the published values for every MU, giving a lossless publish → wire → receive → reconstruct chain (max |ΔV| = 0.000 %, max |ΔI| = 0.000 %).
 
@@ -135,9 +135,12 @@ the published dataset from Zenodo (see `data/README.md`).
   so the estimator uses direct voltage-angle (`va`) measurements. On this
   resistive LV feeder (R/X ≈ 7.7) angle-only estimation is otherwise poorly
   observable.
-- **Measurement sign convention.** Bus P/Q measurements are consumption-
-  positive; verified empirically (`validation/diagnose_se_convention.py`)
-  because the library documentation is version-inconsistent.
+- **Measurement sign convention.** Bus P/Q measurements are supplied to the
+  estimator consumption-positive, while the exported `P_est`/`Q_est` columns use
+  the injection-positive (generation-positive) convention, so a positive value at
+  the PV bus denotes generation. The convention was fixed empirically
+  (`validation/diagnose_se_convention.py`) because the library documentation is
+  version-inconsistent.
 - **Continuous BDD.** The dataset stores the continuous chi-squared statistic
   *J* and its threshold, not just a binary flag, so stealthy-attack studies can
   measure the margin to detection.
