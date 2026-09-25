@@ -1,6 +1,6 @@
 cff-version: 1.2.0
 message: "If you use this testbed or dataset, please cite it as below."
-title: "A Cyber-Physical Testbed for FDI Attack Detection in Smart Microgrids"
+title: "A Reproducible Cyber-Physical Testbed and Ground-Truth Dataset for False Data Injection Research in Smart Microgrids"
 authors:
   - family-names: "Etesami"
     given-names: "Ehsan"
@@ -10,7 +10,7 @@ authors:
     affiliation: "University of Genoa"
 date-released: 2026-07-01
 license: MIT
-repository-code: "https://github.com/<ORG-OR-USER>/microgrid-fdi-testbed"
+repository-code: "https://github.com/EhsanEtesami/microgrid-fdi-testbed"
 keywords:
   - "cyber-physical systems"
   - "false data injection"
