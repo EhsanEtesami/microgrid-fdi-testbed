@@ -33,6 +33,13 @@ measurement Jacobian **H**, which enables the design of stealthy attacks that
 remain within the detector's null space.
 
 ```
+
+> **Attack and detection code.** The companion repository
+> [microgrid-fdi-attack-detection](https://github.com/MahsaMirzaei1997/microgrid-fdi-attack-detection)
+> contains the stealthy FDI attack generation and the machine-learning detectors that build on this testbed.
+
+```
+
                 Phase 1: Digital Twin (Python / pandapower)
   irradiance, temperature, load, BESS
         └─► power flow ─► PMU WLS state estimation ─► chi^2 BDD
