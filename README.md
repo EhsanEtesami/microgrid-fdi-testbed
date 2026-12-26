@@ -20,6 +20,8 @@ and reconstructs it on the wire.
 > training and evaluation of learning-based detectors — each of which can build
 > directly on the artifacts provided here.
 
+**Companion repository.** The stealthy FDI attack generation and the machine-learning detectors that build on this testbed live in [microgrid-fdi-attack-detection](https://github.com/MahsaMirzaei1997/microgrid-fdi-attack-detection).
+
 ---
 
 ## Overview
